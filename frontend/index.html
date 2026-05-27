@@ -3,46 +3,779 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Trade Journal Mini App</title>
-    <script src="https://telegram.org/js/telegram-web-app.js"></script>
-    <link rel="stylesheet" href="/app/styles.css" />
+    <meta
+      name="description"
+      content="Crypto-Pulse — одностраничный анализатор крипто-портфеля с CoinGecko, Chart.js и LocalStorage."
+    />
+    <title>Crypto-Pulse — анализ крипто-портфеля</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ["Inter", "ui-sans-serif", "system-ui", "sans-serif"],
+            },
+            boxShadow: {
+              glow: "0 0 45px rgba(34, 211, 238, 0.22)",
+              roseGlow: "0 0 45px rgba(244, 63, 94, 0.18)",
+            },
+            animation: {
+              float: "float 9s ease-in-out infinite",
+              "fade-in": "fadeIn 0.55s ease-out both",
+              "pulse-soft": "pulseSoft 2.2s ease-in-out infinite",
+            },
+            keyframes: {
+              float: {
+                "0%, 100%": { transform: "translate3d(0, 0, 0) scale(1)" },
+                "50%": { transform: "translate3d(24px, -22px, 0) scale(1.04)" },
+              },
+              fadeIn: {
+                "0%": { opacity: "0", transform: "translateY(12px)" },
+                "100%": { opacity: "1", transform: "translateY(0)" },
+              },
+              pulseSoft: {
+                "0%, 100%": { opacity: "0.62" },
+                "50%": { opacity: "1" },
+              },
+            },
+          },
+        },
+      };
+    </script>
+    <style>
+      @import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap");
+
+      :root {
+        color-scheme: dark;
+      }
+
+      * {
+        scrollbar-width: thin;
+        scrollbar-color: rgba(34, 211, 238, 0.45) rgba(15, 23, 42, 0.35);
+      }
+
+      body {
+        min-height: 100vh;
+        overflow-x: hidden;
+        background:
+          radial-gradient(circle at top left, rgba(34, 211, 238, 0.2), transparent 30rem),
+          radial-gradient(circle at top right, rgba(236, 72, 153, 0.16), transparent 28rem),
+          linear-gradient(135deg, #020617 0%, #0f172a 42%, #111827 100%);
+      }
+
+      .glass {
+        border: 1px solid rgba(255, 255, 255, 0.11);
+        background: linear-gradient(145deg, rgba(15, 23, 42, 0.74), rgba(15, 23, 42, 0.38));
+        box-shadow: 0 24px 90px rgba(0, 0, 0, 0.38);
+        backdrop-filter: blur(22px);
+        -webkit-backdrop-filter: blur(22px);
+      }
+
+      .glass-soft {
+        border: 1px solid rgba(255, 255, 255, 0.09);
+        background: rgba(15, 23, 42, 0.42);
+        backdrop-filter: blur(18px);
+        -webkit-backdrop-filter: blur(18px);
+      }
+
+      .neo-border {
+        position: relative;
+        overflow: hidden;
+      }
+
+      .neo-border::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        border-radius: inherit;
+        padding: 1px;
+        background: linear-gradient(135deg, rgba(34, 211, 238, 0.72), rgba(16, 185, 129, 0.34), rgba(236, 72, 153, 0.48));
+        mask:
+          linear-gradient(#000 0 0) content-box,
+          linear-gradient(#000 0 0);
+        mask-composite: exclude;
+        -webkit-mask:
+          linear-gradient(#000 0 0) content-box,
+          linear-gradient(#000 0 0);
+        -webkit-mask-composite: xor;
+      }
+
+      .input-glass {
+        border: 1px solid rgba(148, 163, 184, 0.25);
+        background: rgba(2, 6, 23, 0.48);
+        outline: none;
+        transition:
+          border-color 0.2s ease,
+          box-shadow 0.2s ease,
+          background 0.2s ease;
+      }
+
+      .input-glass:focus {
+        border-color: rgba(34, 211, 238, 0.78);
+        background: rgba(2, 6, 23, 0.68);
+        box-shadow: 0 0 0 4px rgba(34, 211, 238, 0.1);
+      }
+
+      .modal-open {
+        overflow: hidden;
+      }
+
+      .spinner {
+        width: 18px;
+        height: 18px;
+        border: 2px solid rgba(255, 255, 255, 0.18);
+        border-top-color: #22d3ee;
+        border-radius: 999px;
+        animation: spin 0.75s linear infinite;
+      }
+
+      @keyframes spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+    </style>
   </head>
-  <body>
-    <div class="container">
-      <h1>Trade Journal</h1>
-      <p class="subtitle">Bybit Spot дневник сделок</p>
+  <body class="font-sans text-slate-100 antialiased">
+    <div class="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
+      <div class="absolute left-[-8rem] top-24 h-80 w-80 rounded-full bg-cyan-400/20 blur-3xl animate-float"></div>
+      <div class="absolute right-[-7rem] top-8 h-96 w-96 rounded-full bg-fuchsia-500/16 blur-3xl animate-float" style="animation-delay: -3s"></div>
+      <div class="absolute bottom-[-9rem] left-1/2 h-96 w-96 -translate-x-1/2 rounded-full bg-emerald-400/12 blur-3xl animate-float" style="animation-delay: -6s"></div>
+    </div>
 
-      <div class="controls">
-        <label>
-          За сколько дней подтянуть сделки:
-          <input id="daysInput" type="number" min="1" max="365" value="30" />
-        </label>
-        <button id="syncBtn">Sync Bybit</button>
-      </div>
+    <div class="mx-auto flex min-h-screen w-full max-w-7xl flex-col px-4 py-5 sm:px-6 lg:px-8 lg:py-8">
+      <header class="glass neo-border animate-fade-in rounded-[2rem] p-5 sm:p-6 lg:p-8">
+        <div class="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
+          <div class="max-w-3xl">
+            <div class="mb-4 inline-flex items-center gap-2 rounded-full border border-cyan-300/20 bg-cyan-300/10 px-3 py-1 text-xs font-semibold uppercase tracking-[0.22em] text-cyan-200">
+              <i data-lucide="activity" class="h-4 w-4"></i>
+              Live portfolio analytics
+            </div>
+            <h1 class="text-4xl font-black tracking-tight text-white sm:text-5xl lg:text-6xl">
+              Crypto<span class="bg-gradient-to-r from-cyan-300 via-emerald-300 to-fuchsia-300 bg-clip-text text-transparent">-Pulse</span>
+            </h1>
+            <p class="mt-4 max-w-2xl text-base leading-7 text-slate-300 sm:text-lg">
+              Управляйте крипто-портфелем, отслеживайте текущую стоимость, PnL и распределение активов через бесплатное API CoinGecko.
+            </p>
+          </div>
 
-      <div class="stats" id="stats"></div>
+          <div class="grid grid-cols-2 gap-3 sm:flex sm:flex-wrap lg:justify-end">
+            <button
+              id="refreshBtn"
+              class="group inline-flex items-center justify-center gap-2 rounded-2xl border border-cyan-300/25 bg-cyan-300/10 px-4 py-3 text-sm font-bold text-cyan-100 transition hover:-translate-y-0.5 hover:border-cyan-200/60 hover:bg-cyan-300/20 hover:shadow-glow"
+              type="button"
+            >
+              <i data-lucide="refresh-cw" class="h-4 w-4 transition group-hover:rotate-180"></i>
+              Обновить цены
+            </button>
+            <button
+              id="openModalBtn"
+              class="inline-flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-cyan-400 to-emerald-400 px-4 py-3 text-sm font-black text-slate-950 transition hover:-translate-y-0.5 hover:shadow-glow"
+              type="button"
+            >
+              <i data-lucide="plus" class="h-4 w-4"></i>
+              Добавить монету
+            </button>
+          </div>
+        </div>
 
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Token</th>
-              <th>Qty</th>
-              <th>Entry</th>
-              <th>Exit</th>
-              <th>Entry USDT</th>
-              <th>Exit USDT</th>
-              <th>Fee USDT</th>
-              <th>PnL USDT</th>
-              <th>PnL %</th>
-              <th>Duration</th>
-            </tr>
-          </thead>
-          <tbody id="tradesBody"></tbody>
-        </table>
+        <div class="mt-6 flex flex-col gap-3 text-sm text-slate-400 sm:flex-row sm:items-center sm:justify-between">
+          <div class="flex flex-wrap items-center gap-3">
+            <span id="statusPill" class="inline-flex items-center gap-2 rounded-full border border-slate-700/80 bg-slate-950/40 px-3 py-1.5">
+              <span class="h-2 w-2 rounded-full bg-slate-500"></span>
+              Ожидание данных
+            </span>
+            <span id="lastUpdated">Последнее обновление: —</span>
+          </div>
+          <p class="text-xs text-slate-500">Данные сохраняются локально в браузере.</p>
+        </div>
+      </header>
+
+      <main class="mt-5 grid flex-1 gap-5 lg:grid-cols-[1.15fr_0.85fr]">
+        <section class="space-y-5">
+          <div class="grid gap-4 sm:grid-cols-3">
+            <article class="glass animate-fade-in rounded-[1.75rem] p-5" style="animation-delay: 80ms">
+              <div class="mb-4 flex h-11 w-11 items-center justify-center rounded-2xl bg-cyan-300/12 text-cyan-200">
+                <i data-lucide="wallet" class="h-5 w-5"></i>
+              </div>
+              <p class="text-sm text-slate-400">Стоимость</p>
+              <p id="totalValue" class="mt-2 text-2xl font-black text-white">$0.00</p>
+            </article>
+            <article class="glass animate-fade-in rounded-[1.75rem] p-5" style="animation-delay: 140ms">
+              <div class="mb-4 flex h-11 w-11 items-center justify-center rounded-2xl bg-emerald-300/12 text-emerald-200">
+                <i data-lucide="trending-up" class="h-5 w-5"></i>
+              </div>
+              <p class="text-sm text-slate-400">Profit / Loss</p>
+              <p id="totalPnl" class="mt-2 text-2xl font-black text-white">$0.00</p>
+            </article>
+            <article class="glass animate-fade-in rounded-[1.75rem] p-5" style="animation-delay: 200ms">
+              <div class="mb-4 flex h-11 w-11 items-center justify-center rounded-2xl bg-fuchsia-300/12 text-fuchsia-200">
+                <i data-lucide="percent" class="h-5 w-5"></i>
+              </div>
+              <p class="text-sm text-slate-400">Доходность</p>
+              <p id="totalPnlPct" class="mt-2 text-2xl font-black text-white">0.00%</p>
+            </article>
+          </div>
+
+          <section class="glass animate-fade-in rounded-[2rem] p-4 sm:p-6" style="animation-delay: 260ms">
+            <div class="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <h2 class="text-xl font-black text-white">Активы портфеля</h2>
+                <p class="mt-1 text-sm text-slate-400">Количество, средняя покупка, текущая цена и мини-тренд за 7 дней.</p>
+              </div>
+              <div id="loadingBadge" class="hidden items-center gap-2 rounded-full border border-cyan-300/20 bg-cyan-300/10 px-3 py-1.5 text-sm text-cyan-100">
+                <span class="spinner"></span>
+                Загрузка API
+              </div>
+            </div>
+
+            <div id="emptyState" class="hidden rounded-[1.5rem] border border-dashed border-slate-700 bg-slate-950/30 p-8 text-center">
+              <div class="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-cyan-300/10 text-cyan-200">
+                <i data-lucide="coins" class="h-7 w-7"></i>
+              </div>
+              <h3 class="text-lg font-bold text-white">Портфель пока пуст</h3>
+              <p class="mx-auto mt-2 max-w-md text-sm leading-6 text-slate-400">
+                Добавьте BTC, ETH или другую монету — Crypto-Pulse подтянет текущие цены и построит аналитику.
+              </p>
+              <button
+                id="emptyAddBtn"
+                class="mt-5 inline-flex items-center justify-center gap-2 rounded-2xl bg-cyan-300 px-4 py-3 text-sm font-black text-slate-950 transition hover:bg-cyan-200 hover:shadow-glow"
+                type="button"
+              >
+                <i data-lucide="plus" class="h-4 w-4"></i>
+                Добавить первую монету
+              </button>
+            </div>
+
+            <div id="portfolioList" class="grid gap-4"></div>
+          </section>
+        </section>
+
+        <aside class="space-y-5">
+          <section class="glass animate-fade-in rounded-[2rem] p-4 sm:p-6" style="animation-delay: 320ms">
+            <div class="mb-4 flex items-center justify-between">
+              <div>
+                <h2 class="text-xl font-black text-white">Распределение</h2>
+                <p class="mt-1 text-sm text-slate-400">Доля каждого актива в USD.</p>
+              </div>
+              <div class="rounded-2xl bg-cyan-300/10 p-3 text-cyan-200">
+                <i data-lucide="pie-chart" class="h-5 w-5"></i>
+              </div>
+            </div>
+            <div class="relative min-h-[290px]">
+              <canvas id="allocationChart" aria-label="Диаграмма распределения портфеля"></canvas>
+              <div id="chartEmpty" class="pointer-events-none absolute inset-0 hidden items-center justify-center text-center text-sm text-slate-500">
+                Нет данных для диаграммы
+              </div>
+            </div>
+          </section>
+
+          <section class="glass animate-fade-in rounded-[2rem] p-5 sm:p-6" style="animation-delay: 380ms">
+            <div class="flex items-start gap-4">
+              <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-emerald-300/12 text-emerald-200">
+                <i data-lucide="shield-check" class="h-6 w-6"></i>
+              </div>
+              <div>
+                <h2 class="text-lg font-black text-white">Как это работает</h2>
+                <ul class="mt-3 space-y-2 text-sm leading-6 text-slate-400">
+                  <li>• Портфель хранится в LocalStorage.</li>
+                  <li>• Цены и 24h change берутся из CoinGecko.</li>
+                  <li>• Мини-графики используют market chart за 7 дней.</li>
+                </ul>
+              </div>
+            </div>
+          </section>
+        </aside>
+      </main>
+    </div>
+
+    <div id="coinModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/72 px-4 py-6 backdrop-blur-md">
+      <div class="glass neo-border w-full max-w-lg animate-fade-in rounded-[2rem] p-5 sm:p-6">
+        <div class="mb-5 flex items-start justify-between gap-4">
+          <div>
+            <p class="text-sm font-semibold uppercase tracking-[0.2em] text-cyan-200">New position</p>
+            <h2 class="mt-2 text-2xl font-black text-white">Добавить монету</h2>
+          </div>
+          <button id="closeModalBtn" class="rounded-2xl border border-slate-700 bg-slate-950/40 p-2 text-slate-300 transition hover:border-rose-300/50 hover:text-rose-200" type="button" aria-label="Закрыть">
+            <i data-lucide="x" class="h-5 w-5"></i>
+          </button>
+        </div>
+
+        <form id="coinForm" class="space-y-4">
+          <label class="block">
+            <span class="mb-2 block text-sm font-semibold text-slate-300">Тикер монеты</span>
+            <select id="coinSelect" class="input-glass w-full rounded-2xl px-4 py-3 text-white" required></select>
+          </label>
+          <div class="grid gap-4 sm:grid-cols-2">
+            <label class="block">
+              <span class="mb-2 block text-sm font-semibold text-slate-300">Количество</span>
+              <input id="amountInput" class="input-glass w-full rounded-2xl px-4 py-3 text-white" type="number" min="0" step="any" placeholder="0.25" required />
+            </label>
+            <label class="block">
+              <span class="mb-2 block text-sm font-semibold text-slate-300">Цена покупки, USD</span>
+              <input id="buyPriceInput" class="input-glass w-full rounded-2xl px-4 py-3 text-white" type="number" min="0" step="any" placeholder="65000" required />
+            </label>
+          </div>
+          <p id="formError" class="hidden rounded-2xl border border-rose-400/25 bg-rose-400/10 px-4 py-3 text-sm text-rose-100"></p>
+          <button class="w-full rounded-2xl bg-gradient-to-r from-cyan-400 to-emerald-400 px-5 py-3 font-black text-slate-950 transition hover:-translate-y-0.5 hover:shadow-glow" type="submit">
+            Сохранить позицию
+          </button>
+        </form>
       </div>
     </div>
 
-    <script src="/app/app.js"></script>
+    <template id="assetTemplate">
+      <article class="glass-soft animate-fade-in rounded-[1.5rem] p-4 transition hover:-translate-y-1 hover:border-cyan-200/30 hover:bg-slate-900/56">
+        <div class="grid gap-4 xl:grid-cols-[1fr_1fr_170px_auto] xl:items-center">
+          <div class="flex items-center gap-4">
+            <div class="coin-avatar flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-cyan-300/12 text-sm font-black text-cyan-100"></div>
+            <div>
+              <div class="flex flex-wrap items-center gap-2">
+                <h3 class="coin-symbol text-lg font-black text-white"></h3>
+                <span class="coin-name rounded-full bg-slate-950/45 px-2.5 py-1 text-xs text-slate-400"></span>
+              </div>
+              <p class="coin-meta mt-1 text-sm text-slate-400"></p>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3 text-sm">
+            <div>
+              <p class="text-slate-500">Текущая цена</p>
+              <p class="current-price mt-1 font-bold text-white"></p>
+            </div>
+            <div>
+              <p class="text-slate-500">Стоимость</p>
+              <p class="asset-value mt-1 font-bold text-white"></p>
+            </div>
+            <div>
+              <p class="text-slate-500">PnL</p>
+              <p class="asset-pnl mt-1 font-bold"></p>
+            </div>
+            <div>
+              <p class="text-slate-500">24h</p>
+              <p class="asset-change mt-1 font-bold"></p>
+            </div>
+          </div>
+
+          <div class="min-h-[72px]">
+            <canvas class="sparkline" height="72"></canvas>
+          </div>
+
+          <button class="delete-btn justify-self-start rounded-2xl border border-rose-300/20 bg-rose-300/10 p-3 text-rose-200 transition hover:border-rose-200/60 hover:bg-rose-300/20 xl:justify-self-end" type="button" aria-label="Удалить актив">
+            <i data-lucide="trash-2" class="h-4 w-4"></i>
+          </button>
+        </div>
+      </article>
+    </template>
+
+    <script>
+      const COINS = [
+        { id: "bitcoin", symbol: "BTC", name: "Bitcoin" },
+        { id: "ethereum", symbol: "ETH", name: "Ethereum" },
+        { id: "solana", symbol: "SOL", name: "Solana" },
+        { id: "binancecoin", symbol: "BNB", name: "BNB" },
+        { id: "ripple", symbol: "XRP", name: "XRP" },
+        { id: "cardano", symbol: "ADA", name: "Cardano" },
+        { id: "dogecoin", symbol: "DOGE", name: "Dogecoin" },
+        { id: "tron", symbol: "TRX", name: "TRON" },
+        { id: "polkadot", symbol: "DOT", name: "Polkadot" },
+        { id: "chainlink", symbol: "LINK", name: "Chainlink" },
+        { id: "avalanche-2", symbol: "AVAX", name: "Avalanche" },
+        { id: "the-open-network", symbol: "TON", name: "Toncoin" },
+        { id: "litecoin", symbol: "LTC", name: "Litecoin" },
+        { id: "near", symbol: "NEAR", name: "NEAR Protocol" },
+        { id: "uniswap", symbol: "UNI", name: "Uniswap" },
+        { id: "aptos", symbol: "APT", name: "Aptos" },
+        { id: "arbitrum", symbol: "ARB", name: "Arbitrum" },
+        { id: "optimism", symbol: "OP", name: "Optimism" },
+        { id: "sui", symbol: "SUI", name: "Sui" },
+        { id: "pepe", symbol: "PEPE", name: "Pepe" },
+      ];
+
+      const STORAGE_KEY = "crypto-pulse-portfolio-v1";
+      const TREND_KEY = "crypto-pulse-trends-v1";
+      const palette = ["#22d3ee", "#34d399", "#f472b6", "#a78bfa", "#facc15", "#fb7185", "#60a5fa", "#2dd4bf", "#f97316", "#c084fc"];
+
+      const state = {
+        portfolio: [],
+        prices: {},
+        trends: {},
+        allocationChart: null,
+        sparklineCharts: new Map(),
+        isLoading: false,
+      };
+
+      const $ = (selector) => document.querySelector(selector);
+      const formatUsd = (value) =>
+        new Intl.NumberFormat("en-US", {
+          style: "currency",
+          currency: "USD",
+          maximumFractionDigits: Math.abs(value) >= 100 ? 2 : 6,
+        }).format(Number.isFinite(value) ? value : 0);
+      const formatNumber = (value) =>
+        new Intl.NumberFormat("en-US", {
+          maximumFractionDigits: 8,
+        }).format(Number.isFinite(value) ? value : 0);
+      const formatPct = (value) => `${Number.isFinite(value) ? value.toFixed(2) : "0.00"}%`;
+      const coinById = (id) => COINS.find((coin) => coin.id === id);
+
+      function loadState() {
+        try {
+          state.portfolio = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+          state.trends = JSON.parse(localStorage.getItem(TREND_KEY)) || {};
+        } catch {
+          state.portfolio = [];
+          state.trends = {};
+        }
+      }
+
+      function savePortfolio() {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state.portfolio));
+      }
+
+      function saveTrends() {
+        localStorage.setItem(TREND_KEY, JSON.stringify(state.trends));
+      }
+
+      function uniquePortfolio() {
+        const positions = new Map();
+        state.portfolio.forEach((item) => {
+          const previous = positions.get(item.id);
+          if (!previous) {
+            positions.set(item.id, { ...item });
+            return;
+          }
+          const totalAmount = previous.amount + item.amount;
+          const previousCost = previous.amount * previous.buyPrice;
+          const newCost = item.amount * item.buyPrice;
+          previous.amount = totalAmount;
+          previous.buyPrice = totalAmount > 0 ? (previousCost + newCost) / totalAmount : item.buyPrice;
+          positions.set(item.id, previous);
+        });
+        state.portfolio = Array.from(positions.values());
+      }
+
+      function populateCoinSelect() {
+        const select = $("#coinSelect");
+        select.innerHTML = COINS.map((coin) => `<option value="${coin.id}">${coin.symbol} — ${coin.name}</option>`).join("");
+      }
+
+      function setLoading(isLoading) {
+        state.isLoading = isLoading;
+        $("#loadingBadge").classList.toggle("hidden", !isLoading);
+        $("#loadingBadge").classList.toggle("flex", isLoading);
+        $("#refreshBtn").disabled = isLoading;
+        $("#refreshBtn").classList.toggle("opacity-60", isLoading);
+        $("#refreshBtn i")?.classList.toggle("animate-spin", isLoading);
+        if (isLoading) updateStatus("Загрузка CoinGecko", "bg-cyan-300 animate-pulse-soft");
+      }
+
+      function updateStatus(text, dotClass = "bg-slate-500") {
+        const pill = $("#statusPill");
+        pill.innerHTML = `<span class="h-2 w-2 rounded-full ${dotClass}"></span>${text}`;
+      }
+
+      function openModal() {
+        $("#coinModal").classList.remove("hidden");
+        $("#coinModal").classList.add("flex");
+        document.body.classList.add("modal-open");
+        $("#amountInput").focus();
+      }
+
+      function closeModal() {
+        $("#coinModal").classList.add("hidden");
+        $("#coinModal").classList.remove("flex");
+        document.body.classList.remove("modal-open");
+        $("#coinForm").reset();
+        $("#formError").classList.add("hidden");
+      }
+
+      function showFormError(message) {
+        const error = $("#formError");
+        error.textContent = message;
+        error.classList.remove("hidden");
+      }
+
+      async function fetchPrices() {
+        if (!state.portfolio.length) {
+          state.prices = {};
+          render();
+          updateStatus("Портфель пуст");
+          return;
+        }
+
+        setLoading(true);
+        const ids = [...new Set(state.portfolio.map((item) => item.id))].join(",");
+
+        try {
+          const priceUrl = `https://api.coingecko.com/api/v3/simple/price?ids=${ids}&vs_currencies=usd&include_24hr_change=true`;
+          const response = await fetch(priceUrl, { headers: { accept: "application/json" } });
+          if (!response.ok) throw new Error(`CoinGecko price error: ${response.status}`);
+          state.prices = await response.json();
+
+          await fetchTrends(ids.split(","));
+          $("#lastUpdated").textContent = `Последнее обновление: ${new Date().toLocaleString("ru-RU")}`;
+          updateStatus("Данные актуальны", "bg-emerald-300");
+        } catch (error) {
+          console.error(error);
+          updateStatus("Ошибка API CoinGecko", "bg-rose-400");
+        } finally {
+          setLoading(false);
+          render();
+        }
+      }
+
+      async function fetchTrends(ids) {
+        const requests = ids.map(async (id) => {
+          const cached = state.trends[id];
+          const cacheFresh = cached?.timestamp && Date.now() - cached.timestamp < 15 * 60 * 1000;
+          if (cacheFresh && Array.isArray(cached.prices)) return;
+
+          try {
+            const response = await fetch(`https://api.coingecko.com/api/v3/coins/${id}/market_chart?vs_currency=usd&days=7&interval=daily`, {
+              headers: { accept: "application/json" },
+            });
+            if (!response.ok) throw new Error(`Trend error: ${response.status}`);
+            const data = await response.json();
+            state.trends[id] = {
+              timestamp: Date.now(),
+              prices: (data.prices || []).map((point) => point[1]).filter(Number.isFinite),
+            };
+          } catch (error) {
+            console.warn(`Trend unavailable for ${id}`, error);
+          }
+        });
+
+        await Promise.allSettled(requests);
+        saveTrends();
+      }
+
+      function calculateRows() {
+        return state.portfolio.map((asset) => {
+          const coin = coinById(asset.id) || { symbol: asset.id.toUpperCase(), name: asset.id };
+          const currentPrice = state.prices[asset.id]?.usd || 0;
+          const change24h = state.prices[asset.id]?.usd_24h_change || 0;
+          const cost = asset.amount * asset.buyPrice;
+          const value = asset.amount * currentPrice;
+          const pnl = value - cost;
+          const pnlPct = cost > 0 ? (pnl / cost) * 100 : 0;
+
+          return {
+            ...asset,
+            coin,
+            currentPrice,
+            change24h,
+            cost,
+            value,
+            pnl,
+            pnlPct,
+          };
+        });
+      }
+
+      function updateSummary(rows) {
+        const totalValue = rows.reduce((sum, row) => sum + row.value, 0);
+        const totalCost = rows.reduce((sum, row) => sum + row.cost, 0);
+        const totalPnl = totalValue - totalCost;
+        const totalPnlPct = totalCost > 0 ? (totalPnl / totalCost) * 100 : 0;
+        const pnlPositive = totalPnl >= 0;
+
+        $("#totalValue").textContent = formatUsd(totalValue);
+        $("#totalPnl").textContent = `${pnlPositive ? "+" : ""}${formatUsd(totalPnl)}`;
+        $("#totalPnl").className = `mt-2 text-2xl font-black ${pnlPositive ? "text-emerald-300" : "text-rose-300"}`;
+        $("#totalPnlPct").textContent = `${pnlPositive ? "+" : ""}${formatPct(totalPnlPct)}`;
+        $("#totalPnlPct").className = `mt-2 text-2xl font-black ${pnlPositive ? "text-emerald-300" : "text-rose-300"}`;
+      }
+
+      function renderPortfolio(rows) {
+        const list = $("#portfolioList");
+        const emptyState = $("#emptyState");
+        state.sparklineCharts.forEach((chart) => chart.destroy());
+        state.sparklineCharts.clear();
+        list.innerHTML = "";
+
+        emptyState.classList.toggle("hidden", rows.length > 0);
+
+        rows.forEach((row, index) => {
+          const template = $("#assetTemplate").content.cloneNode(true);
+          const card = template.querySelector("article");
+          const pnlPositive = row.pnl >= 0;
+          const changePositive = row.change24h >= 0;
+          card.style.animationDelay = `${index * 70}ms`;
+
+          template.querySelector(".coin-avatar").textContent = row.coin.symbol.slice(0, 3);
+          template.querySelector(".coin-symbol").textContent = row.coin.symbol;
+          template.querySelector(".coin-name").textContent = row.coin.name;
+          template.querySelector(".coin-meta").textContent = `${formatNumber(row.amount)} ${row.coin.symbol} • Покупка ${formatUsd(row.buyPrice)}`;
+          template.querySelector(".current-price").textContent = row.currentPrice ? formatUsd(row.currentPrice) : "—";
+          template.querySelector(".asset-value").textContent = row.currentPrice ? formatUsd(row.value) : "—";
+          template.querySelector(".asset-pnl").textContent = `${pnlPositive ? "+" : ""}${formatUsd(row.pnl)} (${pnlPositive ? "+" : ""}${formatPct(row.pnlPct)})`;
+          template.querySelector(".asset-pnl").className = `asset-pnl mt-1 font-bold ${pnlPositive ? "text-emerald-300" : "text-rose-300"}`;
+          template.querySelector(".asset-change").textContent = `${changePositive ? "+" : ""}${formatPct(row.change24h)}`;
+          template.querySelector(".asset-change").className = `asset-change mt-1 font-bold ${changePositive ? "text-emerald-300" : "text-rose-300"}`;
+
+          template.querySelector(".delete-btn").addEventListener("click", () => {
+            state.portfolio = state.portfolio.filter((asset) => asset.id !== row.id);
+            savePortfolio();
+            render();
+            fetchPrices();
+          });
+
+          list.appendChild(template);
+          renderSparkline(row, list.lastElementChild.querySelector(".sparkline"), index);
+        });
+
+        lucide.createIcons();
+      }
+
+      function renderAllocationChart(rows) {
+        const ctx = $("#allocationChart");
+        const chartEmpty = $("#chartEmpty");
+        const labels = rows.map((row) => row.coin.symbol);
+        const values = rows.map((row) => row.value).filter((value) => value > 0);
+        chartEmpty.classList.toggle("hidden", values.length > 0);
+        chartEmpty.classList.toggle("flex", values.length === 0);
+
+        if (state.allocationChart) state.allocationChart.destroy();
+
+        state.allocationChart = new Chart(ctx, {
+          type: "doughnut",
+          data: {
+            labels,
+            datasets: [
+              {
+                data: rows.map((row) => Math.max(row.value, 0)),
+                backgroundColor: rows.map((_, index) => palette[index % palette.length]),
+                borderColor: "rgba(15, 23, 42, 0.9)",
+                borderWidth: 3,
+                hoverOffset: 12,
+              },
+            ],
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            cutout: "64%",
+            plugins: {
+              legend: {
+                position: "bottom",
+                labels: {
+                  color: "#cbd5e1",
+                  padding: 16,
+                  usePointStyle: true,
+                  font: { family: "Inter", weight: "600" },
+                },
+              },
+              tooltip: {
+                callbacks: {
+                  label(context) {
+                    const total = rows.reduce((sum, row) => sum + row.value, 0);
+                    const value = context.parsed || 0;
+                    const pct = total > 0 ? (value / total) * 100 : 0;
+                    return `${context.label}: ${formatUsd(value)} (${formatPct(pct)})`;
+                  },
+                },
+              },
+            },
+          },
+        });
+      }
+
+      function renderSparkline(row, canvas, index) {
+        const prices = state.trends[row.id]?.prices || [];
+        const usablePrices = prices.length > 1 ? prices : [row.buyPrice, row.currentPrice || row.buyPrice];
+        const positive = usablePrices[usablePrices.length - 1] >= usablePrices[0];
+        const color = positive ? "#34d399" : "#fb7185";
+
+        const chart = new Chart(canvas, {
+          type: "line",
+          data: {
+            labels: usablePrices.map((_, i) => i + 1),
+            datasets: [
+              {
+                data: usablePrices,
+                borderColor: color,
+                backgroundColor: `${color}22`,
+                borderWidth: 2,
+                fill: true,
+                pointRadius: 0,
+                tension: 0.42,
+              },
+            ],
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            animation: { duration: 550 + index * 80 },
+            plugins: { legend: { display: false }, tooltip: { enabled: false } },
+            scales: {
+              x: { display: false },
+              y: { display: false },
+            },
+          },
+        });
+
+        state.sparklineCharts.set(row.id, chart);
+      }
+
+      function render() {
+        const rows = calculateRows();
+        updateSummary(rows);
+        renderPortfolio(rows);
+        renderAllocationChart(rows);
+      }
+
+      function bindEvents() {
+        $("#openModalBtn").addEventListener("click", openModal);
+        $("#emptyAddBtn").addEventListener("click", openModal);
+        $("#closeModalBtn").addEventListener("click", closeModal);
+        $("#coinModal").addEventListener("click", (event) => {
+          if (event.target.id === "coinModal") closeModal();
+        });
+        document.addEventListener("keydown", (event) => {
+          if (event.key === "Escape") closeModal();
+        });
+        $("#refreshBtn").addEventListener("click", fetchPrices);
+
+        $("#coinForm").addEventListener("submit", async (event) => {
+          event.preventDefault();
+          const id = $("#coinSelect").value;
+          const amount = Number($("#amountInput").value);
+          const buyPrice = Number($("#buyPriceInput").value);
+
+          if (!id || !Number.isFinite(amount) || amount <= 0 || !Number.isFinite(buyPrice) || buyPrice <= 0) {
+            showFormError("Введите корректное количество и цену покупки больше нуля.");
+            return;
+          }
+
+          state.portfolio.push({ id, amount, buyPrice });
+          uniquePortfolio();
+          savePortfolio();
+          closeModal();
+          render();
+          await fetchPrices();
+        });
+      }
+
+      async function init() {
+        loadState();
+        uniquePortfolio();
+        populateCoinSelect();
+        bindEvents();
+        render();
+        lucide.createIcons();
+        if (state.portfolio.length) {
+          await fetchPrices();
+        } else {
+          updateStatus("Портфель пуст");
+        }
+      }
+
+      init();
+    </script>
   </body>
 </html>
